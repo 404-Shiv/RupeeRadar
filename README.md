@@ -201,3 +201,4 @@ Tables:
 - FX Rates: Open Exchange Rates API or exchangerate-api.com
 - Live Prices: Yahoo Finance API / MF API (mfapi.in) / NSE unofficial API
 - Deployment: Vercel
+
