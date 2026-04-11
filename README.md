@@ -81,7 +81,7 @@ Features:
 
 ---
 
-## 🎯 Goals Module
+## Goals Module
 - Create financial goals: Retirement, Emergency Fund, Child Education, Home, Travel, etc.
 - Fields: goal name, target amount, target date, linked assets
 - Inflation-adjusted target calculator
