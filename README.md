@@ -29,7 +29,7 @@ React (Next.js), Tailwind CSS, and Supabase as the backend/database.
 
 ---
 
-## 💼 Assets Module (20+ Indian Asset Classes)
+## Assets Module (20+ Indian Asset Classes)
 Support the following asset categories:
 - Equity (Stocks – NSE/BSE)
 - Mutual Funds (SIP + Lumpsum)
