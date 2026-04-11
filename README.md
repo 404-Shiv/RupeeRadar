@@ -10,7 +10,7 @@ React (Next.js), Tailwind CSS, and Supabase as the backend/database.
 
 ---
 
-## 👤 User Profile
+## User Profile
 - Onboarding form: name, age, monthly income, dependents, city
 - Used for personalized financial health recommendations
 - Support multiple profiles: self, spouse, parents, kids, business
