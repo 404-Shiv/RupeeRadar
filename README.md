@@ -17,7 +17,7 @@ React (Next.js), Tailwind CSS, and Supabase as the backend/database.
 
 ---
 
-## 📊 Dashboard (Home)
+## Dashboard (Home)
 - Net Worth summary card (Total Assets - Liabilities)
 - Net Worth Over Time line chart (monthly trend)
 - Asset allocation donut/pie chart (Equity, MF, Real Estate, Gold, EPF, etc.)
