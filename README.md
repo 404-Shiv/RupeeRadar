@@ -64,7 +64,7 @@ Features:
 
 ---
 
-## 💳 Liabilities Module
+## Liabilities Module
 - Home Loan, Car Loan, Personal Loan, Credit Card, Education Loan, Other
 - Fields: lender name, principal, outstanding amount, EMI, interest rate, start/end date
 - Show total liabilities, monthly EMI burden
