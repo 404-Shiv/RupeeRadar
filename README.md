@@ -3,7 +3,7 @@ called "RupeeRadar" tailored for Indian investors. The app should be built with
 React (Next.js), Tailwind CSS, and Supabase as the backend/database.
 ---
 
-## 🔐 Authentication
+## Authentication
 - Google OAuth + Email/Password login via Supabase Auth
 - Secure session management
 - Row-Level Security (RLS) on all database tables
