@@ -90,7 +90,7 @@ Features:
 
 ---
 
-## 🛡️ Financial Essentials Check
+## Financial Essentials Check
 Based on user profile, check:
 - Term Life Insurance: Is cover >= 10x annual income?
 - Health Insurance: Is cover >= ₹5L per family member?
