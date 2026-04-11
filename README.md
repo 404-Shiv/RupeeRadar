@@ -108,7 +108,7 @@ Show status as: Good /  Review Needed /  Missing
 
 ---
 
-## 🌍 Multi-Currency Support
+## Multi-Currency Support
 - Support 170+ currencies
 - Live FX rates (fetched every 6 hours via open exchange rates API or similar)
 - All values converted to INR for net worth display
