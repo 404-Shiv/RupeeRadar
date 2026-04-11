@@ -165,7 +165,7 @@ Integrate Razorpay or Stripe for payment.
 
 ---
 
-## 🔒 Privacy & Security
+## Privacy & Security
 - No broker/bank account connections
 - All data manually entered or CSV imported
 - TLS encryption in transit
