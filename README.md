@@ -116,7 +116,7 @@ Show status as: Good /  Review Needed /  Missing
 
 ---
 
-## 📤 Import / Export
+## Import / Export
 - Import stocks from Zerodha Console CSV
 - Import MFs from Groww CSV
 - Generic CSV template for other assets
