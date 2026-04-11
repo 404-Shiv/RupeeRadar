@@ -191,7 +191,7 @@ Tables:
 
 ---
 
-## 🧰 Tech Stack
+## Tech Stack
 - Frontend: Next.js 14 (App Router) + Tailwind CSS + shadcn/ui
 - Backend/DB: Supabase (Auth + PostgreSQL + Storage)
 - Charts: Recharts
