@@ -154,7 +154,7 @@ Integrate Razorpay or Stripe for payment.
 
 ---
 
-## 🎨 UI/UX Guidelines
+## UI/UX Guidelines
 - Clean, minimal dashboard design
 - Dark mode support
 - Mobile responsive (PWA-ready, add to home screen)
