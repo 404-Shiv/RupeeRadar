@@ -99,7 +99,7 @@ Show status as: Good /  Review Needed /  Missing
 
 ---
 
-## 📸 Net Worth Snapshots
+## Net Worth Snapshots
 - Save a snapshot of net worth at any point in time
 - Store all asset/liability line items at that moment
 - Compare snapshots side-by-side
