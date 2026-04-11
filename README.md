@@ -71,7 +71,7 @@ Features:
 
 ---
 
-## 💰 Income & Expense Tracking
+## Income & Expense Tracking
 - Log income entries: salary, freelance, rental, dividends, etc.
 - Log expense entries: rent, groceries, EMI, utilities, entertainment, travel, etc.
 - Category-wise breakdown (pie chart)
