@@ -95,7 +95,7 @@ Based on user profile, check:
 - Term Life Insurance: Is cover >= 10x annual income?
 - Health Insurance: Is cover >= ₹5L per family member?
 - Emergency Fund: Is liquid savings >= 6x monthly expenses?
-Show status as: Good / ⚠️ Review Needed / ❌ Missing
+Show status as: Good /  Review Needed / ❌ Missing
 
 ---
 
