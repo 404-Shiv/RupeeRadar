@@ -175,7 +175,7 @@ Integrate Razorpay or Stripe for payment.
 
 ---
 
-## 🗄️ Database Schema (Supabase / PostgreSQL)
+## Database Schema (Supabase / PostgreSQL)
 Tables:
 - users (id, email, name, profile_data)
 - profiles (id, user_id, name, type: self/spouse/parent/business)
