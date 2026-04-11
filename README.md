@@ -132,7 +132,7 @@ Show status as: Good /  Review Needed /  Missing
 
 ---
 
-## 💎 Pricing & Subscription
+## Pricing & Subscription
 Implement a Free vs Pro tier:
 
 Free:
