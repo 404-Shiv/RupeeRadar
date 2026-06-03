@@ -7,6 +7,8 @@ import { Badge } from '../components/shared/Badge';
 import { Modal } from '../components/shared/Modal';
 import useAuthStore from '../store/authStore';
 import { exportAsJSON, exportAsCSV } from '../utils/csvParser';
+import { useForm } from 'react-hook-form';
+import { useEffect } from 'react';
 
 const TABS = [
   { id: 'profile', label: 'Profile', icon: User },
@@ -24,7 +26,26 @@ const DEMO_PROFILES = [
 export default function Settings() {
   const [activeTab, setActiveTab] = useState('profile');
   const [showAddProfile, setShowAddProfile] = useState(false);
-  const { profile, signOut } = useAuthStore();
+  const { profile, updateProfile } = useAuthStore();
+  const { register, handleSubmit, reset } = useForm();
+
+  useEffect(() => {
+    if (profile) {
+      reset(profile);
+    }
+  }, [profile, reset]);
+
+  const onProfileSubmit = async (data) => {
+    try {
+      await updateProfile({
+        ...data,
+        monthly_income: Number(data.monthly_income) || 0
+      });
+      alert('Profile updated successfully!');
+    } catch (err) {
+      alert('Error updating profile: ' + err.message);
+    }
+  };
 
   const handleExportJSON = () => {
     exportAsJSON({ profile, exportDate: new Date().toISOString() }, 'rupeeradar-export');
@@ -66,7 +87,7 @@ export default function Settings() {
           {activeTab === 'profile' && (
             <Card className="p-6" hover={false}>
               <CardTitle>Profile Information</CardTitle>
-              <div className="mt-6 space-y-5">
+              <div className="mt-6">
                 <div className="flex items-center gap-4 mb-6">
                   <div className="w-16 h-16 rounded-2xl gradient-primary flex items-center justify-center text-white text-2xl font-bold">
                     {profile?.name?.[0]?.toUpperCase() || 'U'}
@@ -77,16 +98,23 @@ export default function Settings() {
                     <Badge variant="default">{profile?.user_type || 'professional'}</Badge>
                   </div>
                 </div>
-                <Input label="Name" defaultValue={profile?.name || 'Demo User'} />
-                <Input label="Email" type="email" defaultValue={profile?.email || 'demo@rupeeradar.app'} disabled />
-                <Select label="User Type" defaultValue={profile?.user_type || 'professional'}
-                  options={[
-                    { value: 'student', label: '🎓 Student' },
-                    { value: 'professional', label: '💼 Professional' },
-                    { value: 'adult', label: '👨‍👩‍👧 Family' },
-                    { value: 'senior', label: '🧓 Senior Citizen' },
-                  ]} />
-                <Button>Save Changes</Button>
+                <form onSubmit={handleSubmit(onProfileSubmit)} className="space-y-5">
+                  <Input label="Name" {...register('name')} />
+                  <Input label="Email" type="email" {...register('email')} disabled />
+                  <Select label="User Type" {...register('user_type')}
+                    options={[
+                      { value: 'student', label: '🎓 Student' },
+                      { value: 'professional', label: '💼 Professional' },
+                      { value: 'adult', label: '👨‍👩‍👧 Family' },
+                      { value: 'senior', label: '🧓 Senior Citizen' },
+                    ]} />
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Input label="Phone Number" {...register('phone')} placeholder="+91 XXXXX XXXXX" />
+                    <Input label="Date of Birth" type="date" {...register('dob')} />
+                  </div>
+                  <Input label="Monthly Income (₹)" type="number" {...register('monthly_income')} placeholder="150000" />
+                  <Button type="submit">Save Changes</Button>
+                </form>
               </div>
             </Card>
           )}

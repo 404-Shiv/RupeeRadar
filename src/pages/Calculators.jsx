@@ -44,11 +44,14 @@ export default function Calculators() {
       {/* Calculator Selector */}
       <div className="flex flex-wrap gap-2">
         {CALCULATORS.map((calc) => (
-          <button key={calc.id} onClick={() => setActive(calc.id)}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all ${active === calc.id ? 'gradient-primary text-white shadow-lg' : ''}`}
-            style={active !== calc.id ? { background: 'var(--card-bg)', color: 'var(--text-secondary)', border: '1px solid var(--border-color)' } : undefined}>
+          <Button 
+            key={calc.id} 
+            onClick={() => setActive(calc.id)}
+            variant={active === calc.id ? 'primary' : 'secondary'}
+            size="md"
+          >
             <span>{calc.icon}</span> {calc.name}
-          </button>
+          </Button>
         ))}
       </div>
 

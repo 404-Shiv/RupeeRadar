@@ -1,47 +1,58 @@
+import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
-  LayoutDashboard, Wallet, CreditCard, TrendingUp, TrendingDown,
-  Target, Shield, Camera, Calculator, FileText, Trophy,
-  Settings, ChevronLeft, ChevronRight
+  LayoutDashboard, Wallet, CreditCard, ArrowLeftRight,
+  Target, Shield, Camera, Plus
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { Button } from './Button';
+import { Modal } from './Modal';
+import { TransactionForm } from './TransactionForm';
 
 const navItems = [
   { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { path: '/assets', label: 'Assets', icon: Wallet },
   { path: '/liabilities', label: 'Liabilities', icon: CreditCard },
-  { path: '/income', label: 'Income', icon: TrendingUp },
-  { path: '/expenses', label: 'Expenses', icon: TrendingDown },
+  { path: '/cashflow', label: 'Cash Flow', icon: ArrowLeftRight },
   { path: '/goals', label: 'Goals', icon: Target },
   { path: '/essentials', label: 'Essentials', icon: Shield },
   { path: '/snapshots', label: 'Snapshots', icon: Camera },
-  { path: '/calculators', label: 'Calculators', icon: Calculator },
-  { path: '/reports', label: 'Reports', icon: FileText },
-  { path: '/milestones', label: 'Milestones', icon: Trophy },
-  { path: '/settings', label: 'Settings', icon: Settings },
 ];
 
 export function Sidebar({ collapsed, onToggle }) {
-  const location = useLocation();
+  const [showTransactionModal, setShowTransactionModal] = useState(false);
 
   return (
     <aside
       className={cn(
-        'fixed left-0 top-0 h-screen z-40 flex flex-col transition-all duration-300 border-r',
-        collapsed ? 'w-[72px]' : 'w-[260px]'
+        'fixed left-0 top-0 h-screen z-40 flex flex-col transition-all duration-300',
+        collapsed ? 'w-[72px]' : 'w-[220px]'
       )}
       style={{
         background: 'var(--sidebar-bg)',
-        borderColor: 'var(--border-color)',
+        borderRight: '1px solid var(--border-color)',
       }}
     >
-      {/* Header */}
-      <div className="flex items-center px-5 h-16 border-b" style={{ borderColor: 'var(--border-color)' }}>
-        <span className="text-lg font-bold gradient-text">{!collapsed ? 'RupeeRadar' : '₹'}</span>
+      {/* Header - RupeeRadar Branding */}
+      <div className="flex items-center gap-3 px-5 h-20" style={{ borderBottom: '1px solid var(--border-color)' }}>
+        <div
+          className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
+          style={{ background: 'linear-gradient(135deg, #d4a019, #b8860b)' }}
+        >
+          <span className="text-black font-bold text-sm">₹</span>
+        </div>
+        {!collapsed && (
+          <div>
+            <p className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>RupeeRadar</p>
+            <p style={{ fontSize: '0.6rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>
+              Private Banking
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Nav Links */}
-      <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+      <nav className="flex-1 px-3 py-5 space-y-0.5 overflow-y-auto">
         {navItems.map((item) => (
           <NavLink
             key={item.path}
@@ -51,22 +62,30 @@ export function Sidebar({ collapsed, onToggle }) {
             }
             title={collapsed ? item.label : undefined}
           >
-            <item.icon className="w-5 h-5 flex-shrink-0" />
+            <item.icon className="w-[18px] h-[18px] flex-shrink-0" />
             {!collapsed && <span>{item.label}</span>}
           </NavLink>
         ))}
       </nav>
 
-      {/* Collapse Toggle */}
-      <div className="px-3 py-3 border-t" style={{ borderColor: 'var(--border-color)' }}>
-        <button
-          onClick={onToggle}
-          className="sidebar-link w-full justify-center"
-        >
-          {collapsed ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
-          {!collapsed && <span>Collapse</span>}
-        </button>
-      </div>
+      {/* New Transaction Button */}
+      {!collapsed && (
+        <div className="px-4 py-5" style={{ borderTop: '1px solid var(--border-color)' }}>
+          <Button 
+            className="w-full justify-center" 
+            size="md"
+            onClick={() => setShowTransactionModal(true)}
+          >
+            <Plus className="w-4 h-4" />
+            New Transaction
+          </Button>
+        </div>
+      )}
+
+      {/* Transaction Modal */}
+      <Modal isOpen={showTransactionModal} onClose={() => setShowTransactionModal(false)} title="New Transaction">
+        <TransactionForm onClose={() => setShowTransactionModal(false)} />
+      </Modal>
     </aside>
   );
 }

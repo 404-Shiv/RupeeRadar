@@ -1,41 +1,54 @@
+import { useState, useEffect } from 'react';
+import { useForm } from 'react-hook-form';
 import { Card, CardHeader, CardTitle } from '../components/shared/Card';
 import { StatusBadge } from '../components/shared/Badge';
 import { ProgressBar } from '../components/shared/ProgressBar';
+import { Button } from '../components/shared/Button';
+import { Modal } from '../components/shared/Modal';
+import { Input, Select, Textarea } from '../components/shared/Input';
 import useAuthStore from '../store/authStore';
-import { formatINRFull } from '../utils/formatters';
-
-const ESSENTIALS = {
-  student: [
-    { name: 'Emergency Fund', rule: '>= 3x monthly expenses', status: 'review', detail: '₹30K saved (need ₹45K for 3x)', progress: 67 },
-    { name: 'Health Cover', rule: 'Active (parents or own)', status: 'good', detail: 'Covered under parents policy', progress: 100 },
-  ],
-  professional: [
-    { name: 'Term Insurance', rule: '>= 10x annual income', status: 'good', detail: '₹1Cr cover (10x ₹10L income)', progress: 100 },
-    { name: 'Health Insurance', rule: '>= ₹5L cover', status: 'good', detail: '₹10L floater active', progress: 100 },
-    { name: 'Emergency Fund', rule: '>= 6x monthly expenses', status: 'review', detail: '₹4.2L saved (need ₹5.4L for 6x)', progress: 78 },
-    { name: '80C Investments', rule: '>= ₹1.5L/year', status: 'review', detail: '₹1.1L invested (₹40K remaining)', progress: 73 },
-  ],
-  adult: [
-    { name: 'Term Insurance', rule: '>= 15x annual income', status: 'good', detail: '₹2Cr family cover active', progress: 100 },
-    { name: 'Health Insurance', rule: '>= ₹10L family floater', status: 'good', detail: '₹15L floater active', progress: 100 },
-    { name: 'Emergency Fund', rule: '>= 6x household expenses', status: 'review', detail: '₹5L saved (need ₹7.2L)', progress: 69 },
-    { name: 'Child Education Fund', rule: 'Started', status: 'good', detail: 'SSY + Education FD active', progress: 100 },
-  ],
-  senior: [
-    { name: 'Health Insurance', rule: '>= ₹10L senior cover', status: 'review', detail: '₹5L cover (needs upgrade)', progress: 50 },
-    { name: 'Emergency Fund', rule: '>= 12x monthly expenses', status: 'good', detail: '₹8L saved (13x expenses)', progress: 100 },
-    { name: 'Medical Corpus', rule: 'Dedicated fund exists', status: 'good', detail: '₹3L medical FD', progress: 100 },
-    { name: 'Will / Nomination', rule: 'Updated', status: 'not-set', detail: 'Not set up yet', progress: 0 },
-  ],
-};
+import useEssentialStore from '../store/essentialStore';
 
 export default function Essentials() {
-  const { userType } = useAuthStore();
-  const essentials = ESSENTIALS[userType] || ESSENTIALS.professional;
+  const { profile, userType } = useAuthStore();
+  const { essentials, fetchEssentials, initializeDefaults, updateEssential } = useEssentialStore();
+  const [editingItem, setEditingItem] = useState(null);
+  const { register, handleSubmit, reset } = useForm();
+
+  useEffect(() => {
+    if (profile?.id) {
+      fetchEssentials(profile.id).then(() => {
+        // We use a slight hack here: if essentials is empty, the store didn't have any items yet
+        // In a real app we might check if they've never been initialized.
+        // For now, if the array is empty after fetch, we initialize.
+        useEssentialStore.getState().essentials.length === 0 && initializeDefaults(profile.id, userType);
+      });
+    }
+  }, [profile?.id, userType, fetchEssentials, initializeDefaults]);
 
   const goodCount = essentials.filter((e) => e.status === 'good').length;
-  const totalCount = essentials.length;
+  const totalCount = essentials.length || 1; // prevent div by zero
   const score = Math.round((goodCount / totalCount) * 100);
+
+  const openEdit = (item) => {
+    setEditingItem(item);
+    reset({
+      status: item.status,
+      progress: item.progress,
+      detail: item.detail
+    });
+  };
+
+  const onSubmit = async (data) => {
+    if (editingItem) {
+      await updateEssential(editingItem.id, {
+        status: data.status,
+        progress: Number(data.progress),
+        detail: data.detail
+      });
+      setEditingItem(null);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -47,7 +60,7 @@ export default function Essentials() {
       </div>
 
       {/* Overall Score */}
-      <Card className="p-8 text-center" hover={false}>
+      <Card className="p-8 text-center animate-fade-in" hover={false}>
         <div className="inline-flex items-center justify-center w-32 h-32 rounded-full relative mb-4"
           style={{ background: `conic-gradient(${score >= 80 ? '#10b981' : score >= 50 ? '#f59e0b' : '#ef4444'} ${score * 3.6}deg, var(--bg-tertiary) 0deg)` }}>
           <div className="w-24 h-24 rounded-full flex items-center justify-center" style={{ background: 'var(--card-bg)' }}>
@@ -61,29 +74,65 @@ export default function Essentials() {
           {score >= 80 ? 'Great Job!' : score >= 50 ? 'Almost There!' : 'Needs Attention'}
         </h2>
         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-          {goodCount} of {totalCount} essentials covered
+          {goodCount} of {essentials.length} essentials covered
         </p>
       </Card>
 
       {/* Checklist */}
       <div className="space-y-4">
         {essentials.map((item) => (
-          <Card key={item.name} className="p-5" hover={false}>
-            <div className="flex items-start justify-between mb-3">
-              <div className="flex items-center gap-3">
-                <div>
-                  <h3 className="font-semibold" style={{ color: 'var(--text-primary)' }}>{item.name}</h3>
-                  <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>Rule: {item.rule}</p>
-                </div>
+          <Card key={item.id} className="p-5 animate-fade-in" hover={false}>
+            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-3">
+              <div className="flex-1">
+                <h3 className="font-semibold text-lg" style={{ color: 'var(--text-primary)' }}>{item.name}</h3>
+                <p className="text-xs mt-1" style={{ color: 'var(--text-tertiary)' }}>Rule: {item.rule}</p>
               </div>
-              <StatusBadge status={item.status} />
+              <div className="flex items-center gap-4">
+                 <StatusBadge status={item.status} />
+                 <Button variant="outline" size="sm" onClick={() => openEdit(item)}>Update</Button>
+              </div>
             </div>
             <ProgressBar value={item.progress} max={100} size="sm"
               color={item.status === 'good' ? 'emerald' : item.status === 'review' ? 'amber' : 'red'} showPercent={false} />
-            <p className="text-sm mt-2" style={{ color: 'var(--text-secondary)' }}>{item.detail}</p>
+            {item.detail && (
+               <p className="text-sm mt-3 p-3 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-color)]" style={{ color: 'var(--text-secondary)' }}>
+                 {item.detail}
+               </p>
+            )}
           </Card>
         ))}
       </div>
+      
+      {/* Edit Modal */}
+      <Modal isOpen={!!editingItem} onClose={() => setEditingItem(null)} title={`Update ${editingItem?.name}`}>
+         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <Select
+               label="Status"
+               {...register('status', { required: true })}
+               options={[
+                  { value: 'good', label: 'Good' },
+                  { value: 'review', label: 'Needs Review' },
+                  { value: 'not-set', label: 'Not Set' }
+               ]}
+            />
+            <Input
+               label="Progress (%)"
+               type="number"
+               min="0"
+               max="100"
+               {...register('progress', { required: true, min: 0, max: 100 })}
+            />
+            <Textarea
+               label="Details / Notes"
+               {...register('detail')}
+               placeholder="Current status details..."
+            />
+            <div className="flex justify-end gap-3 pt-4">
+               <Button variant="ghost" type="button" onClick={() => setEditingItem(null)}>Cancel</Button>
+               <Button type="submit">Save Changes</Button>
+            </div>
+         </form>
+      </Modal>
     </div>
   );
 }

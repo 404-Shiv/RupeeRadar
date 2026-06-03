@@ -1,254 +1,301 @@
-import { useState } from 'react';
-import { Plus, Search, Filter, Grid, List, Upload, TrendingUp, TrendingDown, Edit2, Trash2, X } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { useForm } from 'react-hook-form';
+import { Plus, Search, Filter, TrendingUp, IndianRupee, Trash2, Edit2 } from 'lucide-react';
+import {
+  PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis
+} from 'recharts';
 import { Card, CardHeader, CardTitle } from '../components/shared/Card';
 import { Button } from '../components/shared/Button';
-import { Badge } from '../components/shared/Badge';
-import { Modal } from '../components/shared/Modal';
 import { Input, Select, Textarea } from '../components/shared/Input';
-import { EmptyState } from '../components/shared/EmptyState';
-import { formatINRFull, formatDate, getGainLossColor } from '../utils/formatters';
-import useAssetStore from '../store/assetStore';
+import { Modal } from '../components/shared/Modal';
+import { StatCard } from '../components/shared/StatCard';
 import useAuthStore from '../store/authStore';
-import { useForm } from 'react-hook-form';
+import useAssetStore from '../store/assetStore';
+import { formatINR, formatINRFull } from '../utils/formatters';
 
-const ASSET_CATEGORIES = [
-  'Equity', 'Mutual Funds', 'Real Estate', 'Gold & Silver', 'EPF', 'PPF', 'NPS', 'SSY',
-  'Fixed Deposits', 'Recurring Deposits', 'Crypto', 'US Stocks', 'Bonds', 'ULIPs',
-  'NSC/KVP', 'SCSS', 'Pension/Annuity', 'Savings Account', 'Vehicles', 'Other',
-];
-
-
-
-// Demo assets for showcasing
-const DEMO_ASSETS = [
-  { id: '1', name: 'Reliance Industries', category: 'Equity', quantity: 50, purchase_price: 2400, current_value: 147500, currency: 'INR', purchase_date: '2024-03-15', notes: 'NSE' },
-  { id: '2', name: 'HDFC Mid-Cap SIP', category: 'Mutual Funds', quantity: 245.5, purchase_price: 950, current_value: 286000, currency: 'INR', purchase_date: '2023-01-10', notes: 'Monthly SIP ₹5000' },
-  { id: '3', name: '2BHK Flat, Pune', category: 'Real Estate', quantity: 1, purchase_price: 4500000, current_value: 5800000, currency: 'INR', purchase_date: '2022-06-01', notes: 'Self-occupied' },
-  { id: '4', name: 'Sovereign Gold Bond 2024', category: 'Gold & Silver', quantity: 10, purchase_price: 5500, current_value: 62000, currency: 'INR', purchase_date: '2024-08-01' },
-  { id: '5', name: 'Employee PF', category: 'EPF', quantity: 1, purchase_price: 0, current_value: 380000, currency: 'INR', purchase_date: '2022-01-01' },
-  { id: '6', name: 'SBI FD', category: 'Fixed Deposits', quantity: 1, purchase_price: 200000, current_value: 218000, currency: 'INR', purchase_date: '2024-01-15', notes: '7.1% for 1 year' },
-  { id: '7', name: 'PPF Account', category: 'PPF', quantity: 1, purchase_price: 0, current_value: 185000, currency: 'INR', purchase_date: '2023-04-01' },
-  { id: '8', name: 'Bitcoin', category: 'Crypto', quantity: 0.015, purchase_price: 65000, current_value: 89000, currency: 'USD', purchase_date: '2024-06-01' },
-];
+const ASSET_CATEGORIES = ['Equity', 'Mutual Funds', 'Building', 'Land', 'Gold', 'EPF/PPF', 'FD', 'Cash', 'Crypto', 'Other'];
+const COLORS = ['#6366f1', '#8b5cf6', '#10b981', '#f59e0b', '#06b6d4', '#ec4899', '#3b82f6', '#14b8a6', '#f43f5e', '#84cc16'];
 
 export default function Assets() {
-  const [showForm, setShowForm] = useState(false);
-  const [viewMode, setViewMode] = useState('grid');
-  const [filterCategory, setFilterCategory] = useState('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const { profile } = useAuthStore();
+  const { assets, filter, searchQuery, setFilter, setSearchQuery, getFilteredAssets, getTotalValue, getCategoryTotals, addAsset, updateAsset, deleteAsset } = useAssetStore();
+  
+  const [showAddModal, setShowAddModal] = useState(false);
   const [editingAsset, setEditingAsset] = useState(null);
-  const { register, handleSubmit, reset, setValue } = useForm();
+  const { register, handleSubmit, reset } = useForm();
 
-  // Use demo assets
-  const assets = DEMO_ASSETS;
+  const totalValue = getTotalValue();
+  const filteredAssets = getFilteredAssets();
+  
+  const categoryTotals = useMemo(() => {
+    return getCategoryTotals().map((cat, i) => ({
+      ...cat,
+      color: COLORS[i % COLORS.length]
+    }));
+  }, [assets]);
 
-  const filteredAssets = assets.filter((a) => {
-    if (filterCategory !== 'all' && a.category !== filterCategory) return false;
-    if (searchQuery && !a.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
-    return true;
-  });
-
-  const totalValue = assets.reduce((sum, a) => sum + (Number(a.current_value) || 0), 0);
-  const totalInvested = assets.reduce((sum, a) => sum + (Number(a.purchase_price) * (a.quantity || 1)), 0);
-
-  const onSubmit = (data) => {
-    // In production, this would call assetStore.addAsset()
-    setShowForm(false);
-    reset();
+  const openAdd = () => {
+    setEditingAsset(null);
+    reset({ category: 'Equity' });
+    setShowAddModal(true);
   };
 
   const openEdit = (asset) => {
     setEditingAsset(asset);
-    Object.keys(asset).forEach((key) => setValue(key, asset[key]));
-    setShowForm(true);
+    reset({
+      name: asset.name,
+      category: asset.category,
+      purchase_price: asset.purchase_price,
+      current_value: asset.current_value,
+      notes: asset.notes
+    });
+    setShowAddModal(true);
+  };
+
+  const onSubmit = async (data) => {
+    if (!profile?.id) return;
+    
+    const assetData = {
+      profile_id: profile.id,
+      name: data.name,
+      category: data.category,
+      purchase_price: Number(data.purchase_price),
+      current_value: Number(data.current_value),
+      notes: data.notes
+    };
+
+    if (editingAsset) {
+      await updateAsset(editingAsset.id, assetData);
+    } else {
+      await addAsset(assetData);
+    }
+    
+    setShowAddModal(false);
+    reset();
+  };
+
+  const handleDelete = async (id) => {
+    if (confirm('Are you sure you want to delete this asset?')) {
+      await deleteAsset(id);
+    }
   };
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>Assets</h1>
+          <h1 className="text-2xl font-bold mb-1" style={{ color: 'var(--text-primary)' }}>Assets Portfolio</h1>
           <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-            Track all your investments and assets in one place
+            Track and manage your wealth accumulation
           </p>
         </div>
-        <div className="flex items-center gap-3">
-          <Button variant="secondary" size="sm">
-            <Upload className="w-4 h-4" /> Import CSV
-          </Button>
-          <Button size="sm" onClick={() => { setEditingAsset(null); reset(); setShowForm(true); }}>
-            <Plus className="w-4 h-4" /> Add Asset
-          </Button>
-        </div>
+        <Button onClick={openAdd}>
+          <Plus className="w-4 h-4 mr-2" />
+          Add Asset
+        </Button>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="p-5">
-          <p className="text-sm mb-1" style={{ color: 'var(--text-secondary)' }}>Total Value</p>
-          <p className="text-2xl font-bold gradient-text">{formatINRFull(totalValue)}</p>
-        </Card>
-        <Card className="p-5">
-          <p className="text-sm mb-1" style={{ color: 'var(--text-secondary)' }}>Total Invested</p>
-          <p className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>{formatINRFull(totalInvested)}</p>
-        </Card>
-        <Card className="p-5">
-          <p className="text-sm mb-1" style={{ color: 'var(--text-secondary)' }}>No. of Assets</p>
-          <p className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>{assets.length}</p>
-        </Card>
-      </div>
-
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[200px] max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: 'var(--text-tertiary)' }} />
-          <input
-            type="text" placeholder="Search assets..."
-            value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50"
-            style={{ background: 'var(--input-bg)', border: '1px solid var(--input-border)', color: 'var(--text-primary)' }}
-          />
-        </div>
-        <select
-          value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)}
-          className="px-3 py-2 rounded-xl text-sm"
-          style={{ background: 'var(--input-bg)', border: '1px solid var(--input-border)', color: 'var(--text-primary)' }}
-        >
-          <option value="all">All Categories</option>
-          {ASSET_CATEGORIES.map((cat) => (
-            <option key={cat} value={cat}>{cat}</option>
-          ))}
-        </select>
-        <div className="flex rounded-xl overflow-hidden border" style={{ borderColor: 'var(--border-color)' }}>
-          <button onClick={() => setViewMode('grid')}
-            className={`p-2 ${viewMode === 'grid' ? 'gradient-primary text-white' : ''}`}
-            style={viewMode !== 'grid' ? { background: 'var(--input-bg)', color: 'var(--text-secondary)' } : undefined}>
-            <Grid className="w-4 h-4" />
-          </button>
-          <button onClick={() => setViewMode('list')}
-            className={`p-2 ${viewMode === 'list' ? 'gradient-primary text-white' : ''}`}
-            style={viewMode !== 'list' ? { background: 'var(--input-bg)', color: 'var(--text-secondary)' } : undefined}>
-            <List className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-
-      {/* Assets Grid/List */}
-      {filteredAssets.length === 0 ? (
-        <EmptyState
-          title="No assets found"
-          description="Add your first asset to start tracking your wealth"
-          action={<Button onClick={() => setShowForm(true)}><Plus className="w-4 h-4" /> Add Asset</Button>}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <StatCard
+          title="Total Portfolio Value"
+          value={formatINRFull(totalValue)}
+          icon={IndianRupee}
+          gradient="linear-gradient(135deg, #10b981, #059669)"
+          className="md:col-span-1"
         />
-      ) : viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 stagger-children">
-          {filteredAssets.map((asset) => {
-            const invested = asset.purchase_price * (asset.category === 'Real Estate' || asset.category === 'Fixed Deposits' || asset.category === 'EPF' || asset.category === 'PPF' ? 1 : asset.quantity);
-            const gain = asset.current_value - invested;
-            const gainPercent = invested > 0 ? (gain / invested) * 100 : 0;
-            return (
-              <Card key={asset.id} className="p-5 animate-fade-in group">
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex items-center gap-3">
-                    <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{asset.category.charAt(0)}</span>
-                    <div>
-                      <h3 className="font-semibold text-sm" style={{ color: 'var(--text-primary)' }}>{asset.name}</h3>
-                      <Badge variant="default">{asset.category}</Badge>
-                    </div>
-                  </div>
-                  <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
-                    <button onClick={() => openEdit(asset)} className="p-1.5 rounded-lg hover:bg-primary-100 dark:hover:bg-primary-900/30">
-                      <Edit2 className="w-3.5 h-3.5 text-primary-500" />
-                    </button>
-                    <button className="p-1.5 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/30">
-                      <Trash2 className="w-3.5 h-3.5 text-red-500" />
-                    </button>
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between text-sm">
-                    <span style={{ color: 'var(--text-secondary)' }}>Current Value</span>
-                    <span className="font-bold" style={{ color: 'var(--text-primary)' }}>{formatINRFull(asset.current_value)}</span>
-                  </div>
-                  {asset.quantity > 1 && (
-                    <div className="flex justify-between text-sm">
-                      <span style={{ color: 'var(--text-secondary)' }}>Qty</span>
-                      <span style={{ color: 'var(--text-primary)' }}>{asset.quantity}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between text-sm">
-                    <span style={{ color: 'var(--text-secondary)' }}>Gain/Loss</span>
-                    <span className={`font-semibold flex items-center gap-1 ${getGainLossColor(gain)}`}>
-                      {gain >= 0 ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
-                      {formatINRFull(Math.abs(gain))} ({gainPercent.toFixed(1)}%)
-                    </span>
-                  </div>
-                </div>
-                {asset.notes && (
-                  <p className="text-xs mt-2 pt-2 border-t" style={{ color: 'var(--text-tertiary)', borderColor: 'var(--border-color)' }}>
-                    {asset.notes}
-                  </p>
-                )}
-              </Card>
-            );
-          })}
-        </div>
-      ) : (
-        <Card hover={false}>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr style={{ borderBottom: '1px solid var(--border-color)' }}>
-                  {['Asset', 'Category', 'Qty', 'Current Value', 'Gain/Loss', 'Date'].map((h) => (
-                    <th key={h} className="text-left py-3 px-4 font-medium" style={{ color: 'var(--text-secondary)' }}>{h}</th>
+        
+        <Card className="md:col-span-2 flex items-center p-6">
+          <div className="w-full grid grid-cols-2 gap-4">
+             <div>
+                <p className="text-sm font-medium mb-2" style={{ color: 'var(--text-secondary)' }}>Top Category</p>
+                <p className="text-xl font-bold" style={{ color: 'var(--text-primary)' }}>
+                   {categoryTotals[0]?.name || 'N/A'}
+                </p>
+                <p className="text-sm text-emerald-500 mt-1">{categoryTotals[0] ? formatINR(categoryTotals[0].value) : ''}</p>
+             </div>
+             <div>
+                <p className="text-sm font-medium mb-2" style={{ color: 'var(--text-secondary)' }}>Asset Count</p>
+                <p className="text-xl font-bold" style={{ color: 'var(--text-primary)' }}>{assets.length}</p>
+             </div>
+          </div>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <Card className="lg:col-span-1">
+          <CardHeader>
+            <CardTitle>Asset Allocation</CardTitle>
+          </CardHeader>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={categoryTotals.length ? categoryTotals : [{name: 'No Data', value: 1, color: '#ccc'}]}
+                  cx="50%" cy="50%" innerRadius={60} outerRadius={80}
+                  paddingAngle={5} dataKey="value"
+                >
+                  {(categoryTotals.length ? categoryTotals : [{name: 'No Data', value: 1, color: '#ccc'}]).map((entry, index) => (
+                    <Cell key={index} fill={entry.color} />
                   ))}
+                </Pie>
+                <Tooltip formatter={(value, name) => name === 'No Data' ? 'N/A' : formatINRFull(value)} />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="space-y-3 mt-4 max-h-48 overflow-y-auto pr-2">
+            {categoryTotals.map((cat) => (
+              <div key={cat.name} className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-full" style={{ background: cat.color }} />
+                  <span className="text-sm" style={{ color: 'var(--text-primary)' }}>{cat.name}</span>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>{formatINR(cat.value)}</p>
+                  <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                    {((cat.value / (totalValue || 1)) * 100).toFixed(1)}%
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <div className="p-6 border-b flex flex-col sm:flex-row gap-4 justify-between" style={{ borderColor: 'var(--border-color)' }}>
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: 'var(--text-secondary)' }} />
+              <input
+                type="text"
+                placeholder="Search assets..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 rounded-xl text-sm transition-all focus:outline-none"
+                style={{
+                  background: 'var(--bg-secondary)',
+                  color: 'var(--text-primary)',
+                  border: '1px solid var(--border-color)',
+                }}
+              />
+            </div>
+            <div className="flex gap-2">
+              <Select
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                options={[
+                  { value: 'all', label: 'All Categories' },
+                  ...ASSET_CATEGORIES.map(c => ({ value: c, label: c }))
+                ]}
+                className="w-40"
+              />
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="text-xs uppercase bg-[var(--bg-secondary)]" style={{ color: 'var(--text-secondary)' }}>
+                <tr>
+                  <th className="px-6 py-4 rounded-tl-xl font-semibold tracking-wider">Asset Name</th>
+                  <th className="px-6 py-4 font-semibold tracking-wider">Category</th>
+                  <th className="px-6 py-4 font-semibold tracking-wider text-right">Purchase Price</th>
+                  <th className="px-6 py-4 font-semibold tracking-wider text-right">Current Value</th>
+                  <th className="px-6 py-4 rounded-tr-xl font-semibold tracking-wider text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredAssets.map((asset) => {
-                  const invested = asset.purchase_price * (asset.quantity || 1);
-                  const gain = asset.current_value - invested;
-                  return (
-                    <tr key={asset.id} className="hover:opacity-80 transition" style={{ borderBottom: '1px solid var(--border-color)' }}>
-                      <td className="py-3 px-4 font-medium" style={{ color: 'var(--text-primary)' }}>
-                        {asset.name}
-                      </td>
-                      <td className="py-3 px-4"><Badge>{asset.category}</Badge></td>
-                      <td className="py-3 px-4" style={{ color: 'var(--text-primary)' }}>{asset.quantity}</td>
-                      <td className="py-3 px-4 font-semibold" style={{ color: 'var(--text-primary)' }}>{formatINRFull(asset.current_value)}</td>
-                      <td className={`py-3 px-4 font-semibold ${getGainLossColor(gain)}`}>{gain >= 0 ? '+' : ''}{formatINRFull(gain)}</td>
-                      <td className="py-3 px-4" style={{ color: 'var(--text-secondary)' }}>{formatDate(asset.purchase_date)}</td>
-                    </tr>
-                  );
-                })}
+                {filteredAssets.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" className="px-6 py-8 text-center text-[var(--text-secondary)]">
+                      No assets found. Add your first asset to track your wealth.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredAssets.map((asset) => {
+                    const returnPct = asset.purchase_price > 0 
+                      ? ((asset.current_value - asset.purchase_price) / asset.purchase_price) * 100 
+                      : 0;
+                    return (
+                      <tr key={asset.id} className="border-b transition-colors hover:bg-[var(--bg-secondary)]" style={{ borderColor: 'var(--border-color)' }}>
+                        <td className="px-6 py-4 font-medium" style={{ color: 'var(--text-primary)' }}>
+                          {asset.name}
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="px-2.5 py-1 rounded-full text-xs font-medium"
+                            style={{ background: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }}>
+                            {asset.category}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-right font-medium" style={{ color: 'var(--text-secondary)' }}>
+                          {formatINRFull(asset.purchase_price)}
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <div className="font-bold" style={{ color: 'var(--text-primary)' }}>{formatINRFull(asset.current_value)}</div>
+                          {returnPct !== 0 && (
+                            <div className={`text-xs flex justify-end items-center mt-1 ${returnPct > 0 ? 'text-emerald-500' : 'text-red-500'}`}>
+                              <TrendingUp className={`w-3 h-3 mr-1 ${returnPct < 0 && 'rotate-180'}`} />
+                              {Math.abs(returnPct).toFixed(1)}%
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                           <div className="flex justify-end gap-2">
+                              <button onClick={() => openEdit(asset)} className="p-1.5 rounded-md hover:bg-white/10 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors">
+                                 <Edit2 className="w-4 h-4" />
+                              </button>
+                              <button onClick={() => handleDelete(asset.id)} className="p-1.5 rounded-md hover:bg-red-500/10 text-red-500 transition-colors">
+                                 <Trash2 className="w-4 h-4" />
+                              </button>
+                           </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
         </Card>
-      )}
+      </div>
 
-      {/* Add/Edit Asset Modal */}
-      <Modal isOpen={showForm} onClose={() => { setShowForm(false); setEditingAsset(null); reset(); }}
-        title={editingAsset ? 'Edit Asset' : 'Add New Asset'} size="lg">
+      <Modal
+        isOpen={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        title={editingAsset ? "Edit Asset" : "Add New Asset"}
+      >
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input label="Asset Name" {...register('name')} placeholder="e.g., Reliance Industries" required />
-            <Select label="Category" {...register('category')}
-              options={ASSET_CATEGORIES.map((c) => ({ value: c, label: c }))}
-              placeholder="Select category" />
-            <Input label="Quantity" type="number" step="any" {...register('quantity')} placeholder="50" />
-            <Input label="Purchase Price (per unit)" type="number" {...register('purchase_price')} placeholder="2400" />
-            <Input label="Current Value (total)" type="number" {...register('current_value')} placeholder="147500" />
-            <Select label="Currency" {...register('currency')}
-              options={['INR', 'USD', 'EUR', 'GBP', 'SGD'].map((c) => ({ value: c, label: c }))}
-              placeholder="Select currency" />
-            <Input label="Purchase Date" type="date" {...register('purchase_date')} />
+          <Input
+            label="Asset Name"
+            placeholder="e.g., HDFC Nifty 50 Index Fund"
+            {...register('name', { required: true })}
+          />
+          <Select
+            label="Category"
+            {...register('category')}
+            options={ASSET_CATEGORIES.map(c => ({ value: c, label: c }))}
+          />
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Purchase Price (₹)"
+              type="number"
+              min="0"
+              placeholder="0"
+              {...register('purchase_price', { required: true, min: 0 })}
+            />
+            <Input
+              label="Current Value (₹)"
+              type="number"
+              min="0"
+              placeholder="0"
+              {...register('current_value', { required: true, min: 0 })}
+            />
           </div>
-          <Textarea label="Notes / Tags" {...register('notes')} placeholder="Optional notes..." />
-          <div className="flex justify-end gap-3 pt-2">
-            <Button variant="ghost" type="button" onClick={() => { setShowForm(false); reset(); }}>Cancel</Button>
-            <Button type="submit">{editingAsset ? 'Update' : 'Add'} Asset</Button>
+          <Textarea
+             label="Notes (Optional)"
+             placeholder="Any details..."
+             {...register('notes')}
+          />
+          <div className="flex justify-end gap-3 mt-6">
+            <Button variant="ghost" type="button" onClick={() => setShowAddModal(false)}>Cancel</Button>
+            <Button type="submit">{editingAsset ? 'Save Changes' : 'Add Asset'}</Button>
           </div>
         </form>
       </Modal>

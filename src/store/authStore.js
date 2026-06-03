@@ -13,7 +13,13 @@ const useAuthStore = create((set, get) => ({
   initialize: async () => {
     // If no real Supabase config, skip auth check and go straight to login
     if (isDemo) {
-      set({ loading: false });
+      const saved = localStorage.getItem('rupeeradar_profile');
+      if (saved) {
+        const p = JSON.parse(saved);
+        set({ loading: false, profile: p, userType: p.user_type });
+      } else {
+        set({ loading: false, profile: { name: 'Demo User', email: 'demo@rupeeradar.app', user_type: 'professional', monthly_income: 150000, phone: '+91 98765 43210', dob: '1990-01-01' }, userType: 'professional' });
+      }
       return;
     }
 
@@ -56,12 +62,32 @@ const useAuthStore = create((set, get) => ({
   },
 
   signUp: async (email, password) => {
+    if (isDemo) {
+      // Simulate successful signup in demo mode
+      return { user: { email } };
+    }
     const { data, error } = await supabase.auth.signUp({ email, password });
     if (error) throw error;
     return data;
   },
 
   signIn: async (email, password) => {
+    if (isDemo) {
+      // Simulate successful signin in demo mode
+      const mockUser = { id: 'demo-user-id', email };
+      set({ session: { user: mockUser }, user: mockUser });
+      
+      const saved = localStorage.getItem('rupeeradar_profile');
+      if (saved) {
+        const p = JSON.parse(saved);
+        set({ profile: p, userType: p.user_type });
+      } else {
+        const newProfile = { name: 'Demo User', email, user_type: 'professional', monthly_income: 0, phone: '', dob: '1990-01-01' };
+        localStorage.setItem('rupeeradar_profile', JSON.stringify(newProfile));
+        set({ profile: newProfile, userType: 'professional' });
+      }
+      return { user: mockUser };
+    }
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
     set({ session: data.session, user: data.user });
@@ -79,15 +105,16 @@ const useAuthStore = create((set, get) => ({
   },
 
   updateProfile: async (profileData) => {
-    const user = get().user;
-    if (!user) return;
-
     if (isDemo) {
       // In demo mode, just update local state
       const updatedProfile = { ...get().profile, ...profileData };
+      localStorage.setItem('rupeeradar_profile', JSON.stringify(updatedProfile));
       set({ profile: updatedProfile, userType: profileData.user_type || get().userType });
       return updatedProfile;
     }
+
+    const user = get().user;
+    if (!user) return;
 
     const { data, error } = await supabase
       .from('users')

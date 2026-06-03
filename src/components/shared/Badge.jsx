@@ -22,9 +22,9 @@ export function Badge({ children, variant = 'default', className }) {
 
 export function StatusBadge({ status }) {
   const config = {
-    good: { label: '✅ Good', variant: 'success' },
-    review: { label: '⚠️ Needs Review', variant: 'warning' },
-    'not-set': { label: '❌ Not Set Up', variant: 'danger' },
+    good: { label: 'Good', variant: 'success' },
+    review: { label: 'Needs Review', variant: 'warning' },
+    'not-set': { label: 'Not Set Up', variant: 'danger' },
     completed: { label: 'Completed', variant: 'success' },
     'on-track': { label: 'On Track', variant: 'info' },
     'needs-attention': { label: 'Needs Attention', variant: 'warning' },

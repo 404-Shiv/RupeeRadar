@@ -1,12 +1,30 @@
 import { create } from 'zustand';
 import { supabase } from '../lib/supabase';
 
+const isDemo = !import.meta.env.VITE_SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL === 'your-supabase-url-here';
+const STORAGE_KEY = 'rupeeradar_expenses';
+
 const useExpenseStore = create((set, get) => ({
   expenses: [],
   loading: false,
 
   fetchExpenses: async (profileId, month, year) => {
     set({ loading: true });
+    if (isDemo) {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      let data = saved ? JSON.parse(saved) : [];
+      data = data.filter(e => e.profile_id === profileId);
+      
+      if (month && year) {
+        data = data.filter(e => {
+          const d = new Date(e.date);
+          return d.getMonth() + 1 === month && d.getFullYear() === year;
+        });
+      }
+      
+      set({ expenses: data, loading: false });
+      return;
+    }
     try {
       let query = supabase
         .from('expenses')
@@ -31,6 +49,14 @@ const useExpenseStore = create((set, get) => ({
   },
 
   addExpense: async (expense) => {
+    if (isDemo) {
+      const newItem = { ...expense, id: crypto.randomUUID(), created_at: new Date().toISOString() };
+      const allSaved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      const updatedAll = [newItem, ...allSaved];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedAll));
+      set((state) => ({ expenses: [newItem, ...state.expenses] }));
+      return newItem;
+    }
     const { data, error } = await supabase.from('expenses').insert(expense).select().single();
     if (error) throw error;
     set((state) => ({ expenses: [data, ...state.expenses] }));
@@ -38,6 +64,13 @@ const useExpenseStore = create((set, get) => ({
   },
 
   deleteExpense: async (id) => {
+    if (isDemo) {
+      const allSaved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      const updatedAll = allSaved.filter(e => e.id !== id);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedAll));
+      set((state) => ({ expenses: state.expenses.filter((e) => e.id !== id) }));
+      return;
+    }
     const { error } = await supabase.from('expenses').delete().eq('id', id);
     if (error) throw error;
     set((state) => ({ expenses: state.expenses.filter((e) => e.id !== id) }));

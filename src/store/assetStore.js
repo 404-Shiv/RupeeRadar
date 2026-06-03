@@ -1,6 +1,9 @@
 import { create } from 'zustand';
 import { supabase } from '../lib/supabase';
 
+const isDemo = !import.meta.env.VITE_SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL === 'your-supabase-url-here';
+const STORAGE_KEY = 'rupeeradar_assets';
+
 const useAssetStore = create((set, get) => ({
   assets: [],
   loading: false,
@@ -9,6 +12,14 @@ const useAssetStore = create((set, get) => ({
 
   fetchAssets: async (profileId) => {
     set({ loading: true });
+    if (isDemo) {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      let data = saved ? JSON.parse(saved) : [];
+      // Filter by profileId if in demo mode just to mimic real behavior, though demo usually has 1 user
+      data = data.filter(a => a.profile_id === profileId);
+      set({ assets: data, loading: false });
+      return;
+    }
     try {
       const { data, error } = await supabase
         .from('assets')
@@ -23,6 +34,14 @@ const useAssetStore = create((set, get) => ({
   },
 
   addAsset: async (asset) => {
+    if (isDemo) {
+      const newItem = { ...asset, id: crypto.randomUUID(), created_at: new Date().toISOString() };
+      const allSaved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      const updatedAll = [newItem, ...allSaved];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedAll));
+      set((state) => ({ assets: [newItem, ...state.assets] }));
+      return newItem;
+    }
     const { data, error } = await supabase
       .from('assets')
       .insert(asset)
@@ -34,6 +53,15 @@ const useAssetStore = create((set, get) => ({
   },
 
   updateAsset: async (id, updates) => {
+    if (isDemo) {
+      const allSaved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      const updatedAll = allSaved.map(a => a.id === id ? { ...a, ...updates } : a);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedAll));
+      set((state) => ({
+        assets: state.assets.map(a => a.id === id ? { ...a, ...updates } : a)
+      }));
+      return;
+    }
     const { data, error } = await supabase
       .from('assets')
       .update(updates)
@@ -48,12 +76,27 @@ const useAssetStore = create((set, get) => ({
   },
 
   deleteAsset: async (id) => {
+    if (isDemo) {
+      const allSaved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      const updatedAll = allSaved.filter(a => a.id !== id);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedAll));
+      set((state) => ({ assets: state.assets.filter((a) => a.id !== id) }));
+      return;
+    }
     const { error } = await supabase.from('assets').delete().eq('id', id);
     if (error) throw error;
     set((state) => ({ assets: state.assets.filter((a) => a.id !== id) }));
   },
 
   importAssets: async (assets) => {
+    if (isDemo) {
+      const allSaved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      const newItems = assets.map(a => ({ ...a, id: crypto.randomUUID(), created_at: new Date().toISOString() }));
+      const updatedAll = [...newItems, ...allSaved];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedAll));
+      set((state) => ({ assets: [...newItems, ...state.assets] }));
+      return newItems;
+    }
     const { data, error } = await supabase
       .from('assets')
       .insert(assets)

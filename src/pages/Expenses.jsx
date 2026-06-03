@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Plus, TrendingDown, Trash2 } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 import { Card, CardHeader, CardTitle } from '../components/shared/Card';
@@ -36,14 +36,27 @@ const DEMO_TREND = [
 
 export default function Expenses() {
   const [showForm, setShowForm] = useState(false);
+  const [expenses, setExpenses] = useState(() => {
+    const saved = localStorage.getItem('rupeeradar_expenses');
+    return saved ? JSON.parse(saved) : DEMO_EXPENSES;
+  });
+
+  useEffect(() => {
+    localStorage.setItem('rupeeradar_expenses', JSON.stringify(expenses));
+  }, [expenses]);
+
   const { register, handleSubmit, reset } = useForm();
 
-  const totalExpenses = DEMO_EXPENSES.reduce((s, e) => s + e.amount, 0);
+  const totalExpenses = expenses.reduce((s, e) => s + e.amount, 0);
 
   const categoryData = EXPENSE_CATEGORIES.map((cat) => ({
     name: cat,
-    value: DEMO_EXPENSES.filter((e) => e.category === cat).reduce((s, e) => s + e.amount, 0),
+    value: expenses.filter((e) => e.category === cat).reduce((s, e) => s + e.amount, 0),
   })).filter((c) => c.value > 0);
+
+  const handleDeleteExpense = (expenseId) => {
+    setExpenses(expenses.filter((e) => e.id !== expenseId));
+  };
 
   return (
     <div className="space-y-6">
@@ -107,7 +120,7 @@ export default function Expenses() {
       <Card hover={false}>
         <CardHeader><CardTitle>Recent Entries</CardTitle></CardHeader>
         <div className="space-y-3">
-          {DEMO_EXPENSES.map((exp) => (
+          {expenses.map((exp) => (
             <div key={exp.id} className="flex items-center justify-between p-3 rounded-xl hover:opacity-90 transition"
               style={{ background: 'var(--bg-tertiary)' }}>
               <div className="flex items-center gap-3">
@@ -122,7 +135,7 @@ export default function Expenses() {
               </div>
               <div className="flex items-center gap-3">
                 <span className="font-bold text-red-500">-{formatINRFull(exp.amount)}</span>
-                <button className="p-1 rounded hover:bg-red-100 dark:hover:bg-red-900/30">
+                <button onClick={() => handleDeleteExpense(exp.id)} className="p-1 rounded hover:bg-red-100 dark:hover:bg-red-900/30">
                   <Trash2 className="w-4 h-4 text-red-400" />
                 </button>
               </div>
@@ -132,7 +145,11 @@ export default function Expenses() {
       </Card>
 
       <Modal isOpen={showForm} onClose={() => setShowForm(false)} title="Add Expense">
-        <form onSubmit={handleSubmit(() => { setShowForm(false); reset(); })} className="space-y-4">
+        <form onSubmit={handleSubmit((data) => {
+          setExpenses([{ id: crypto.randomUUID(), ...data, amount: Number(data.amount) }, ...expenses]);
+          setShowForm(false);
+          reset();
+        })} className="space-y-4">
           <Select label="Category" {...register('category')}
             options={EXPENSE_CATEGORIES.map((c) => ({ value: c, label: c }))} placeholder="Select" />
           <Input label="Amount (₹)" type="number" {...register('amount')} placeholder="5000" required />

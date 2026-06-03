@@ -1,139 +1,251 @@
 import { useState } from 'react';
-import { Plus, CreditCard, Trash2, Edit2 } from 'lucide-react';
-import { Card, CardHeader, CardTitle } from '../components/shared/Card';
-import { Button } from '../components/shared/Button';
-import { Badge } from '../components/shared/Badge';
-import { Modal } from '../components/shared/Modal';
-import { Input, Select, Textarea } from '../components/shared/Input';
-import { ProgressBar } from '../components/shared/ProgressBar';
-import { EmptyState } from '../components/shared/EmptyState';
-import { formatINRFull, formatDate } from '../utils/formatters';
 import { useForm } from 'react-hook-form';
+import { Plus, Search, CreditCard, Landmark, Home, Car, GraduationCap, Edit2, Trash2 } from 'lucide-react';
+import { Card } from '../components/shared/Card';
+import { Button } from '../components/shared/Button';
+import { Input, Select } from '../components/shared/Input';
+import { Modal } from '../components/shared/Modal';
+import { StatCard } from '../components/shared/StatCard';
+import { ProgressBar } from '../components/shared/ProgressBar';
+import useAuthStore from '../store/authStore';
+import useLiabilityStore from '../store/liabilityStore';
+import { formatINR, formatINRFull } from '../utils/formatters';
 
 const LIABILITY_TYPES = [
-  'Home Loan', 'Car Loan', 'Personal Loan', 'Credit Card',
-  'Education Loan', 'Medical Loan', 'Other',
-];
-
-const DEMO_LIABILITIES = [
-  { id: '1', type: 'Home Loan', lender: 'SBI', principal: 4500000, outstanding: 3200000, emi: 38000, interest_rate: 8.5, start_date: '2022-06-01', end_date: '2042-06-01' },
-  { id: '2', type: 'Car Loan', lender: 'HDFC Bank', principal: 800000, outstanding: 420000, emi: 15500, interest_rate: 9.2, start_date: '2023-03-15', end_date: '2028-03-15' },
-  { id: '3', type: 'Credit Card', lender: 'ICICI Bank', principal: 0, outstanding: 35000, emi: 0, interest_rate: 36, start_date: '', end_date: '' },
+  { id: 'home', label: 'Home Loan', icon: Home },
+  { id: 'auto', label: 'Auto Loan', icon: Car },
+  { id: 'education', label: 'Education Loan', icon: GraduationCap },
+  { id: 'personal', label: 'Personal Loan', icon: Landmark },
+  { id: 'credit_card', label: 'Credit Card', icon: CreditCard },
 ];
 
 export default function Liabilities() {
-  const [showForm, setShowForm] = useState(false);
+  const { profile } = useAuthStore();
+  const { liabilities, getTotalOutstanding, getTotalEMI, addLiability, updateLiability, deleteLiability } = useLiabilityStore();
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [editingItem, setEditingItem] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const { register, handleSubmit, reset } = useForm();
-  const liabilities = DEMO_LIABILITIES;
 
-  const totalOutstanding = liabilities.reduce((s, l) => s + (Number(l.outstanding) || 0), 0);
-  const totalEMI = liabilities.reduce((s, l) => s + (Number(l.emi) || 0), 0);
+  const totalOutstanding = getTotalOutstanding();
+  const totalEMI = getTotalEMI();
 
-  const onSubmit = (data) => { setShowForm(false); reset(); };
+  const filteredLiabilities = liabilities.filter(l => 
+    l.lender?.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    l.type?.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const openAdd = () => {
+    setEditingItem(null);
+    reset({ type: 'home' });
+    setShowAddModal(true);
+  };
+
+  const openEdit = (item) => {
+    setEditingItem(item);
+    reset({
+      type: item.type,
+      lender: item.lender,
+      principal: item.principal,
+      outstanding: item.outstanding,
+      emi: item.emi,
+      interest_rate: item.interest_rate
+    });
+    setShowAddModal(true);
+  };
+
+  const onSubmit = async (data) => {
+    if (!profile?.id) return;
+    
+    const liabilityData = {
+      profile_id: profile.id,
+      type: data.type,
+      lender: data.lender,
+      principal: Number(data.principal),
+      outstanding: Number(data.outstanding),
+      emi: Number(data.emi),
+      interest_rate: Number(data.interest_rate)
+    };
+
+    if (editingItem) {
+      await updateLiability(editingItem.id, liabilityData);
+    } else {
+      await addLiability(liabilityData);
+    }
+    
+    setShowAddModal(false);
+    reset();
+  };
+
+  const handleDelete = async (id) => {
+    if (confirm('Are you sure you want to delete this liability?')) {
+      await deleteLiability(id);
+    }
+  };
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>Liabilities</h1>
-          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Track your loans, EMIs, and outstanding debts</p>
+          <h1 className="text-2xl font-bold mb-1" style={{ color: 'var(--text-primary)' }}>Liabilities & Debt</h1>
+          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+            Manage your loans and credit obligations
+          </p>
         </div>
-        <Button size="sm" onClick={() => { reset(); setShowForm(true); }}>
-          <Plus className="w-4 h-4" /> Add Liability
+        <Button onClick={openAdd}>
+          <Plus className="w-4 h-4 mr-2" />
+          Add Liability
         </Button>
       </div>
 
-      {/* Summary */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="p-5">
-          <p className="text-sm mb-1" style={{ color: 'var(--text-secondary)' }}>Total Outstanding</p>
-          <p className="text-2xl font-bold text-red-500">{formatINRFull(totalOutstanding)}</p>
-        </Card>
-        <Card className="p-5">
-          <p className="text-sm mb-1" style={{ color: 'var(--text-secondary)' }}>Monthly EMI Burden</p>
-          <p className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>{formatINRFull(totalEMI)}/mo</p>
-        </Card>
-        <Card className="p-5">
-          <p className="text-sm mb-1" style={{ color: 'var(--text-secondary)' }}>Active Loans</p>
-          <p className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>{liabilities.length}</p>
-        </Card>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <StatCard
+          title="Total Outstanding"
+          value={formatINRFull(totalOutstanding)}
+          icon={CreditCard}
+          gradient="linear-gradient(135deg, #ef4444, #b91c1c)"
+        />
+        <StatCard
+          title="Total Monthly EMI"
+          value={formatINRFull(totalEMI)}
+          icon={Landmark}
+        />
       </div>
 
-      {/* Liability Cards */}
-      {liabilities.length === 0 ? (
-        <EmptyState icon={CreditCard} title="No liabilities" description="You're debt-free! 🎉"
-          action={<Button onClick={() => setShowForm(true)}><Plus className="w-4 h-4" /> Add Liability</Button>} />
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 stagger-children">
-          {liabilities.map((liability) => {
-            const paidPercent = liability.principal > 0
-              ? ((liability.principal - liability.outstanding) / liability.principal) * 100 : 0;
-            return (
-              <Card key={liability.id} className="p-5 animate-fade-in group">
-                <div className="flex items-start justify-between mb-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-xl flex items-center justify-center text-sm font-bold"
-                      style={{ background: 'var(--bg-tertiary)', color: 'var(--text-primary)' }}>
-                      {liability.type.charAt(0)}
+      <Card className="animate-fade-in" hover={false}>
+        <div className="p-6 border-b" style={{ borderColor: 'var(--border-color)' }}>
+          <div className="relative max-w-md">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: 'var(--text-secondary)' }} />
+            <input
+              type="text"
+              placeholder="Search liabilities..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 rounded-xl text-sm transition-all focus:outline-none"
+              style={{
+                background: 'var(--bg-secondary)',
+                color: 'var(--text-primary)',
+                border: '1px solid var(--border-color)',
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+          {filteredLiabilities.length === 0 ? (
+            <div className="col-span-1 md:col-span-2 py-8 text-center" style={{ color: 'var(--text-secondary)' }}>
+              No liabilities found.
+            </div>
+          ) : (
+            filteredLiabilities.map((item) => {
+              const TypeIcon = LIABILITY_TYPES.find(t => t.id === item.type)?.icon || CreditCard;
+              const typeLabel = LIABILITY_TYPES.find(t => t.id === item.type)?.label || item.type;
+              const progress = item.principal > 0 ? ((item.principal - item.outstanding) / item.principal) * 100 : 0;
+              
+              return (
+                <div key={item.id} className="p-5 rounded-2xl border transition-all hover:shadow-lg"
+                     style={{ background: 'var(--bg-secondary)', borderColor: 'var(--border-color)' }}>
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-red-500/10">
+                        <TypeIcon className="w-5 h-5 text-red-500" />
+                      </div>
+                      <div>
+                        <h3 className="font-semibold text-lg" style={{ color: 'var(--text-primary)' }}>{item.lender}</h3>
+                        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{typeLabel}</p>
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                       <button onClick={() => openEdit(item)} className="p-1.5 rounded hover:bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">
+                          <Edit2 className="w-4 h-4" />
+                       </button>
+                       <button onClick={() => handleDelete(item.id)} className="p-1.5 rounded hover:bg-red-500/10 text-red-500">
+                          <Trash2 className="w-4 h-4" />
+                       </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4 mb-5">
+                    <div>
+                      <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Outstanding</p>
+                      <p className="font-semibold" style={{ color: 'var(--text-primary)' }}>{formatINRFull(item.outstanding)}</p>
                     </div>
                     <div>
-                      <h3 className="font-semibold" style={{ color: 'var(--text-primary)' }}>{liability.type}</h3>
-                      <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{liability.lender}</p>
+                      <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Monthly EMI</p>
+                      <p className="font-semibold" style={{ color: 'var(--text-primary)' }}>{formatINR(item.emi)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Principal</p>
+                      <p className="font-semibold" style={{ color: 'var(--text-primary)' }}>{formatINR(item.principal)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Interest Rate</p>
+                      <p className="font-semibold" style={{ color: 'var(--text-primary)' }}>{item.interest_rate}% p.a.</p>
                     </div>
                   </div>
-                  <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
-                    <button className="p-1.5 rounded-lg hover:bg-primary-100 dark:hover:bg-primary-900/30">
-                      <Edit2 className="w-3.5 h-3.5 text-primary-500" />
-                    </button>
-                    <button className="p-1.5 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/30">
-                      <Trash2 className="w-3.5 h-3.5 text-red-500" />
-                    </button>
-                  </div>
-                </div>
 
-                <div className="space-y-2 mb-4">
-                  <div className="flex justify-between text-sm">
-                    <span style={{ color: 'var(--text-secondary)' }}>Outstanding</span>
-                    <span className="font-bold text-red-500">{formatINRFull(liability.outstanding)}</span>
-                  </div>
-                  {liability.emi > 0 && (
-                    <div className="flex justify-between text-sm">
-                      <span style={{ color: 'var(--text-secondary)' }}>EMI</span>
-                      <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>{formatINRFull(liability.emi)}/mo</span>
+                  <div>
+                    <div className="flex justify-between text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      <span>Repayment Progress</span>
+                      <span>{Math.round(progress)}% Paid</span>
                     </div>
-                  )}
-                  <div className="flex justify-between text-sm">
-                    <span style={{ color: 'var(--text-secondary)' }}>Interest Rate</span>
-                    <span className="font-medium" style={{ color: 'var(--text-primary)' }}>{liability.interest_rate}% p.a.</span>
+                    <ProgressBar value={item.principal - item.outstanding} max={item.principal} color="emerald" showPercent={false} size="sm" />
                   </div>
                 </div>
-
-                {liability.principal > 0 && (
-                  <ProgressBar value={paidPercent} max={100} label="Paid Off" size="sm" color="emerald" />
-                )}
-              </Card>
-            );
-          })}
+              );
+            })
+          )}
         </div>
-      )}
+      </Card>
 
-      {/* Add Modal */}
-      <Modal isOpen={showForm} onClose={() => { setShowForm(false); reset(); }} title="Add Liability" size="lg">
+      <Modal
+        isOpen={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        title={editingItem ? "Edit Liability" : "Add New Liability"}
+      >
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Select label="Type" {...register('type')}
-              options={LIABILITY_TYPES.map((t) => ({ value: t, label: t }))} placeholder="Select type" />
-            <Input label="Lender Name" {...register('lender')} placeholder="e.g., SBI" />
-            <Input label="Principal Amount" type="number" {...register('principal')} placeholder="4500000" />
-            <Input label="Outstanding Balance" type="number" {...register('outstanding')} placeholder="3200000" />
-            <Input label="Monthly EMI" type="number" {...register('emi')} placeholder="38000" />
-            <Input label="Interest Rate (%)" type="number" step="0.1" {...register('interest_rate')} placeholder="8.5" />
-            <Input label="Start Date" type="date" {...register('start_date')} />
-            <Input label="End Date" type="date" {...register('end_date')} />
+          <Select
+            label="Loan Type"
+            {...register('type', { required: true })}
+            options={LIABILITY_TYPES.map(t => ({ value: t.id, label: t.label }))}
+          />
+          <Input
+            label="Lender (Bank/Institution)"
+            placeholder="e.g., HDFC Bank"
+            {...register('lender', { required: true })}
+          />
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Total Principal (₹)"
+              type="number"
+              min="0"
+              {...register('principal', { required: true, min: 0 })}
+            />
+            <Input
+              label="Current Outstanding (₹)"
+              type="number"
+              min="0"
+              {...register('outstanding', { required: true, min: 0 })}
+            />
           </div>
-          <div className="flex justify-end gap-3 pt-2">
-            <Button variant="ghost" type="button" onClick={() => { setShowForm(false); reset(); }}>Cancel</Button>
-            <Button type="submit">Add Liability</Button>
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Monthly EMI (₹)"
+              type="number"
+              min="0"
+              {...register('emi', { required: true, min: 0 })}
+            />
+            <Input
+              label="Interest Rate (%)"
+              type="number"
+              step="0.1"
+              min="0"
+              {...register('interest_rate', { required: true, min: 0 })}
+            />
+          </div>
+          <div className="flex justify-end gap-3 mt-6">
+            <Button variant="ghost" type="button" onClick={() => setShowAddModal(false)}>Cancel</Button>
+            <Button type="submit">{editingItem ? 'Save Changes' : 'Add Liability'}</Button>
           </div>
         </form>
       </Modal>

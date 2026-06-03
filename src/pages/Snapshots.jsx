@@ -1,118 +1,207 @@
 import { useState } from 'react';
-import { Camera, ArrowUpRight, ArrowDownRight, Trash2, GitCompareArrows } from 'lucide-react';
+import { Camera, Trash2, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Card, CardHeader, CardTitle } from '../components/shared/Card';
 import { Button } from '../components/shared/Button';
-import { Badge } from '../components/shared/Badge';
-import { EmptyState } from '../components/shared/EmptyState';
-import { formatINRFull, formatDate, formatPercent } from '../utils/formatters';
-
-const DEMO_SNAPSHOTS = [
-  { id: '1', date: '2026-03-01', net_worth: 1360000, totalAssets: 1680000, totalLiabilities: 320000 },
-  { id: '2', date: '2026-02-01', net_worth: 1250000, totalAssets: 1550000, totalLiabilities: 300000 },
-  { id: '3', date: '2026-01-01', net_worth: 1180000, totalAssets: 1480000, totalLiabilities: 300000 },
-  { id: '4', date: '2025-12-01', net_worth: 1050000, totalAssets: 1350000, totalLiabilities: 300000 },
-  { id: '5', date: '2025-11-01', net_worth: 980000, totalAssets: 1280000, totalLiabilities: 300000 },
-];
+import { StatCard } from '../components/shared/StatCard';
+import { Modal } from '../components/shared/Modal';
+import useAuthStore from '../store/authStore';
+import useAssetStore from '../store/assetStore';
+import useLiabilityStore from '../store/liabilityStore';
+import useSnapshotStore from '../store/snapshotStore';
+import { formatINR, formatINRFull } from '../utils/formatters';
 
 export default function Snapshots() {
-  const [compare, setCompare] = useState([]);
+  const { profile } = useAuthStore();
+  const { assets, getTotalValue } = useAssetStore();
+  const { liabilities, getTotalOutstanding } = useLiabilityStore();
+  const { snapshots, saveSnapshot, deleteSnapshot, getGrowth } = useSnapshotStore();
+  
+  const [showTakeModal, setShowTakeModal] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const toggleCompare = (id) => {
-    setCompare((prev) =>
-      prev.includes(id) ? prev.filter((i) => i !== id) : prev.length < 2 ? [...prev, id] : prev
-    );
+  const currentAssets = getTotalValue();
+  const currentLiabilities = getTotalOutstanding();
+  const currentNetWorth = currentAssets - currentLiabilities;
+
+  const sortedSnapshots = [...snapshots].sort((a, b) => new Date(b.date) - new Date(a.date));
+  
+  const chartData = [...sortedSnapshots].reverse().map(s => ({
+    date: new Date(s.date).toLocaleDateString('default', { month: 'short', day: 'numeric' }),
+    value: Number(s.net_worth)
+  }));
+
+  const handleTakeSnapshot = async () => {
+    if (!profile?.id) return;
+    setLoading(true);
+    try {
+      await saveSnapshot(profile.id, currentNetWorth, assets, liabilities);
+      setShowTakeModal(false);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const snapshot1 = DEMO_SNAPSHOTS.find((s) => s.id === compare[0]);
-  const snapshot2 = DEMO_SNAPSHOTS.find((s) => s.id === compare[1]);
-  const growth = snapshot1 && snapshot2 ? ((snapshot2.net_worth - snapshot1.net_worth) / Math.abs(snapshot1.net_worth)) * 100 : 0;
+  const handleDelete = async (id) => {
+    if (confirm('Are you sure you want to delete this historical snapshot?')) {
+      await deleteSnapshot(id);
+    }
+  };
+
+  const CustomTooltip = ({ active, payload, label }) => {
+    if (active && payload && payload.length) {
+      return (
+        <div className="glass-card p-3 shadow-xl" style={{ background: 'var(--card-bg)', border: '1px solid var(--border-color)' }}>
+          <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>{label}</p>
+          <p className="text-sm font-bold mt-1" style={{ color: '#6366f1' }}>
+            {formatINRFull(payload[0].value)}
+          </p>
+        </div>
+      );
+    }
+    return null;
+  };
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>Net Worth Snapshots</h1>
-          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Save and compare your financial state over time</p>
+          <h1 className="text-2xl font-bold mb-1" style={{ color: 'var(--text-primary)' }}>Net Worth History</h1>
+          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+            Track your financial progress over time
+          </p>
         </div>
-        <Button size="sm"><Camera className="w-4 h-4" /> Save Snapshot</Button>
+        <Button onClick={() => setShowTakeModal(true)}>
+          <Camera className="w-4 h-4 mr-2" />
+          Take Snapshot Now
+        </Button>
       </div>
 
-      {/* Comparison */}
-      {compare.length === 2 && snapshot1 && snapshot2 && (
-        <Card className="p-6 gradient-primary text-white" hover={false}>
-          <h3 className="font-bold text-lg mb-4 flex items-center gap-2">
-            <GitCompareArrows className="w-5 h-5" /> Comparison
-          </h3>
-          <div className="grid grid-cols-3 gap-4 text-center">
-            <div>
-              <p className="text-white/70 text-sm mb-1">{formatDate(snapshot1.date)}</p>
-              <p className="text-2xl font-bold">{formatINRFull(snapshot1.net_worth)}</p>
-            </div>
-            <div className="flex flex-col items-center justify-center">
-              <div className={`flex items-center gap-1 text-2xl font-bold ${growth >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>
-                {growth >= 0 ? <ArrowUpRight className="w-6 h-6" /> : <ArrowDownRight className="w-6 h-6" />}
-                {formatPercent(Math.abs(growth))}
-              </div>
-              <p className="text-white/60 text-xs">Growth</p>
-            </div>
-            <div>
-              <p className="text-white/70 text-sm mb-1">{formatDate(snapshot2.date)}</p>
-              <p className="text-2xl font-bold">{formatINRFull(snapshot2.net_worth)}</p>
-            </div>
-          </div>
-          <div className="mt-4 text-center">
-            <Button variant="secondary" size="sm" className="bg-white/20 text-white border-white/30"
-              onClick={() => setCompare([])}>
-              Clear Comparison
-            </Button>
-          </div>
-        </Card>
-      )}
-
-      {compare.length > 0 && compare.length < 2 && (
-        <div className="p-3 rounded-xl text-sm text-center" style={{ background: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }}>
-          Select one more snapshot to compare
-        </div>
-      )}
-
-      {/* Snapshot List */}
-      <div className="space-y-3">
-        {DEMO_SNAPSHOTS.map((snap, i) => {
-          const prev = DEMO_SNAPSHOTS[i + 1];
-          const change = prev ? ((snap.net_worth - prev.net_worth) / Math.abs(prev.net_worth)) * 100 : 0;
-          const isSelected = compare.includes(snap.id);
-          return (
-            <Card key={snap.id} className={`p-5 cursor-pointer ${isSelected ? 'ring-2 ring-primary-500' : ''}`}
-              onClick={() => toggleCompare(snap.id)}>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl flex items-center justify-center"
-                    style={{ background: 'var(--bg-tertiary)' }}>
-                    <Camera className="w-5 h-5 text-primary-500" />
-                  </div>
-                  <div>
-                    <p className="font-semibold" style={{ color: 'var(--text-primary)' }}>{formatDate(snap.date)}</p>
-                    <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                      Assets: {formatINRFull(snap.totalAssets)} | Liabilities: {formatINRFull(snap.totalLiabilities)}
-                    </p>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <p className="text-lg font-bold" style={{ color: 'var(--text-primary)' }}>
-                    {formatINRFull(snap.net_worth)}
-                  </p>
-                  {prev && (
-                    <p className={`text-sm flex items-center justify-end gap-1 ${change >= 0 ? 'text-emerald-500' : 'text-red-500'}`}>
-                      {change >= 0 ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
-                      {formatPercent(Math.abs(change))}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </Card>
-          );
-        })}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <StatCard
+          title="Current Net Worth"
+          value={formatINRFull(currentNetWorth)}
+          gradient="linear-gradient(135deg, #10b981, #059669)"
+        />
+        <StatCard
+          title="Total Assets"
+          value={formatINRFull(currentAssets)}
+        />
+        <StatCard
+          title="Total Liabilities"
+          value={formatINRFull(currentLiabilities)}
+        />
       </div>
+
+      <Card className="animate-fade-in" hover={false}>
+        <CardHeader>
+          <CardTitle>Historical Trend</CardTitle>
+        </CardHeader>
+        <div className="h-72 px-4 pb-4">
+          {chartData.length > 0 ? (
+             <ResponsiveContainer width="100%" height="100%">
+               <AreaChart data={chartData}>
+                 <defs>
+                   <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
+                     <stop offset="5%" stopColor="#6366f1" stopOpacity={0.3} />
+                     <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+                   </linearGradient>
+                 </defs>
+                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" />
+                 <XAxis dataKey="date" tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
+                 <YAxis tickFormatter={(v) => formatINR(v)} tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
+                 <Tooltip content={<CustomTooltip />} />
+                 <Area type="monotone" dataKey="value" stroke="#6366f1" strokeWidth={3} fill="url(#colorValue)" />
+               </AreaChart>
+             </ResponsiveContainer>
+          ) : (
+             <div className="flex items-center justify-center h-full">
+                <p style={{ color: 'var(--text-secondary)' }}>No historical data yet. Take a snapshot to start tracking.</p>
+             </div>
+          )}
+        </div>
+      </Card>
+
+      <Card className="animate-fade-in" hover={false}>
+        <CardHeader>
+          <CardTitle>Snapshot Log</CardTitle>
+        </CardHeader>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-left">
+            <thead className="text-xs uppercase bg-[var(--bg-secondary)]" style={{ color: 'var(--text-secondary)' }}>
+              <tr>
+                <th className="px-6 py-4 rounded-tl-xl font-semibold">Date</th>
+                <th className="px-6 py-4 font-semibold text-right">Net Worth</th>
+                <th className="px-6 py-4 font-semibold text-right">Growth</th>
+                <th className="px-6 py-4 rounded-tr-xl font-semibold text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sortedSnapshots.length === 0 ? (
+                <tr>
+                  <td colSpan="4" className="px-6 py-8 text-center text-[var(--text-secondary)]">
+                    No snapshots recorded yet.
+                  </td>
+                </tr>
+              ) : (
+                sortedSnapshots.map((snapshot, index) => {
+                  const previous = sortedSnapshots[index + 1];
+                  const growth = getGrowth(previous, snapshot);
+                  return (
+                    <tr key={snapshot.id} className="border-b hover:bg-[var(--bg-secondary)]" style={{ borderColor: 'var(--border-color)' }}>
+                      <td className="px-6 py-4 font-medium" style={{ color: 'var(--text-primary)' }}>
+                        {new Date(snapshot.date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute:'2-digit' })}
+                      </td>
+                      <td className="px-6 py-4 text-right font-bold" style={{ color: 'var(--text-primary)' }}>
+                        {formatINRFull(Number(snapshot.net_worth))}
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        {previous ? (
+                          <div className={`flex items-center justify-end gap-1 ${growth >= 0 ? 'text-emerald-500' : 'text-red-500'}`}>
+                            {growth >= 0 ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
+                            {Math.abs(growth).toFixed(2)}%
+                          </div>
+                        ) : (
+                          <span style={{ color: 'var(--text-tertiary)' }}>-</span>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                         <button onClick={() => handleDelete(snapshot.id)} className="p-1.5 rounded hover:bg-red-500/10 text-red-500">
+                           <Trash2 className="w-4 h-4" />
+                         </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <Modal
+        isOpen={showTakeModal}
+        onClose={() => setShowTakeModal(false)}
+        title="Take Financial Snapshot"
+      >
+        <div className="space-y-4">
+           <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+              This will lock in your current net worth for historical tracking.
+           </p>
+           <div className="bg-[var(--bg-secondary)] p-4 rounded-xl border" style={{ borderColor: 'var(--border-color)' }}>
+              <div className="flex justify-between items-center">
+                 <span style={{ color: 'var(--text-secondary)' }}>Net Worth to record:</span>
+                 <span className="text-xl font-bold" style={{ color: 'var(--text-primary)' }}>{formatINRFull(currentNetWorth)}</span>
+              </div>
+           </div>
+           <div className="flex justify-end gap-3 mt-6">
+              <Button variant="ghost" onClick={() => setShowTakeModal(false)}>Cancel</Button>
+              <Button onClick={handleTakeSnapshot} loading={loading}>Save Snapshot</Button>
+           </div>
+        </div>
+      </Modal>
     </div>
   );
 }

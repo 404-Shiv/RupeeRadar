@@ -1,94 +1,87 @@
-import { Bell, Search, User, LogOut } from 'lucide-react';
-import { ThemeToggle } from './ThemeToggle';
+import { useState, useRef, useEffect } from 'react';
+import { Bell, Search, Settings, LogOut } from 'lucide-react';
+import { useLocation, NavLink, useNavigate } from 'react-router-dom';
 import useAuthStore from '../../store/authStore';
-import { useNavigate, useLocation } from 'react-router-dom';
-import { useState, useEffect, useRef } from 'react';
 
-const PAGE_TITLES = {
-  '/dashboard': 'Dashboard',
-  '/assets': 'Assets',
-  '/liabilities': 'Liabilities',
-  '/income': 'Income',
-  '/expenses': 'Expenses',
-  '/goals': 'Goals',
-  '/essentials': 'Financial Essentials',
-  '/snapshots': 'Net Worth Snapshots',
-  '/calculators': 'Calculators',
-  '/reports': 'Reports',
-  '/milestones': 'Milestones & Badges',
-  '/settings': 'Settings',
-};
+const TOP_NAV_ITEMS = [
+  { path: '/dashboard', label: 'Overview' },
+  { path: '/assets', label: 'Analytics' },
+  { path: '/liabilities', label: 'Tax Vault' },
+];
 
 export function Topbar() {
-  const { profile, signOut } = useAuthStore();
-  const navigate = useNavigate();
   const location = useLocation();
-  const [showMenu, setShowMenu] = useState(false);
-  const menuRef = useRef(null);
+  const navigate = useNavigate();
+  const { user, profile, signOut } = useAuthStore();
+  const [showDropdown, setShowDropdown] = useState(false);
+  const dropdownRef = useRef(null);
 
-  const pageTitle = PAGE_TITLES[location.pathname] || 'RupeeRadar';
+  const userInitial = profile?.name?.[0] || user?.email?.[0] || profile?.email?.[0] || 'U';
 
-  // Close dropdown on outside click
   useEffect(() => {
-    function handleClickOutside(event) {
-      if (menuRef.current && !menuRef.current.contains(event.target)) {
-        setShowMenu(false);
+    function handleClickOutside(e) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setShowDropdown(false);
       }
     }
-    if (showMenu) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
+    document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [showMenu]);
+  }, []);
 
   const handleSignOut = async () => {
-    await signOut();
-    navigate('/login');
-  };
-
-  const userTypeEmoji = {
-    student: '🎓',
-    professional: '💼',
-    adult: '👨‍👩‍👧',
-    senior: '🧓',
+    try {
+      await signOut();
+      navigate('/login');
+    } catch (err) {
+      console.error('Sign out error:', err);
+    }
   };
 
   return (
     <header
-      className="sticky top-0 z-30 h-16 flex items-center justify-between px-6 border-b backdrop-blur-lg"
+      className="sticky top-0 z-30 h-16 flex items-center justify-between px-6"
       style={{
-        background: 'var(--glass-bg)',
-        borderColor: 'var(--border-color)',
+        background: 'var(--bg-primary)',
+        borderBottom: '1px solid var(--border-color)',
       }}
     >
-      {/* Left: Page Title */}
-      <div className="flex items-center gap-4 flex-1">
-        <h2 className="text-lg font-semibold hidden sm:block" style={{ color: 'var(--text-primary)' }}>
-          {pageTitle}
-        </h2>
-
-        {/* Search Bar */}
-        <div className="flex-1 max-w-md ml-4">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4"
-              style={{ color: 'var(--text-tertiary)' }} />
-            <input
-              type="text"
-              placeholder="Search assets, goals..."
-              className="w-full pl-10 pr-4 py-2 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50"
-              style={{
-                background: 'var(--bg-tertiary)',
-                color: 'var(--text-primary)',
-                border: '1px solid var(--border-color)',
-              }}
-            />
-          </div>
-        </div>
+      {/* Left: Branding + Nav */}
+      <div className="flex items-center gap-8">
+        <h1 className="text-lg font-bold gradient-gold-text tracking-wide">
+          RupeeRadar
+        </h1>
+        <nav className="hidden md:flex items-center gap-1">
+          {TOP_NAV_ITEMS.map((item) => {
+            const isActive = location.pathname === item.path;
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                className={isActive ? 'tab-active' : 'tab-inactive'}
+              >
+                {item.label}
+              </NavLink>
+            );
+          })}
+        </nav>
       </div>
 
       {/* Right Section */}
       <div className="flex items-center gap-3">
-        <ThemeToggle />
+        {/* Search */}
+        <div className="relative hidden lg:block">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: 'var(--text-tertiary)' }} />
+          <input
+            type="text"
+            placeholder="Search wealth..."
+            className="pl-10 pr-4 py-2 rounded-xl text-sm focus:outline-none w-52"
+            style={{
+              background: 'var(--input-bg)',
+              border: '1px solid var(--input-border)',
+              color: 'var(--text-primary)',
+            }}
+          />
+        </div>
 
         {/* Notifications */}
         <button
@@ -96,52 +89,73 @@ export function Topbar() {
           style={{ color: 'var(--text-secondary)' }}
         >
           <Bell className="w-5 h-5" />
-          <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-danger-500 rounded-full text-white text-[10px] flex items-center justify-center font-bold">
+          <span
+            className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full text-[10px] flex items-center justify-center font-bold"
+            style={{ background: 'var(--gold-primary)', color: '#000' }}
+          >
             3
           </span>
         </button>
 
-        {/* Profile Dropdown */}
-        <div className="relative" ref={menuRef}>
+        {/* Settings with Dropdown */}
+        <div className="relative" ref={dropdownRef}>
           <button
-            onClick={() => setShowMenu(!showMenu)}
-            className="flex items-center gap-2 p-1.5 rounded-xl transition-all hover:opacity-80"
-            style={{ background: 'var(--bg-tertiary)' }}
+            className="p-2 rounded-xl transition-all hover:scale-110"
+            style={{ color: 'var(--text-secondary)' }}
+            onClick={() => setShowDropdown(!showDropdown)}
           >
-            <div className="w-8 h-8 rounded-lg gradient-primary flex items-center justify-center text-white text-sm font-bold">
-              {profile?.name?.[0]?.toUpperCase() || 'U'}
-            </div>
-            <div className="hidden md:block text-left pr-2">
-              <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                {profile?.name || 'User'}
-              </p>
-              <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
-                {userTypeEmoji[profile?.user_type] || ''} {profile?.user_type || 'Profile'}
-              </p>
-            </div>
+            <Settings className="w-5 h-5" />
           </button>
 
-          {showMenu && (
+          {showDropdown && (
             <div
-              className="absolute right-0 mt-2 w-48 rounded-xl shadow-xl py-2 animate-scale-in border"
-              style={{ background: 'var(--card-bg)', borderColor: 'var(--border-color)' }}
+              className="absolute right-0 top-full mt-2 w-48 rounded-xl shadow-lg py-1 z-50"
+              style={{
+                background: 'var(--bg-secondary)',
+                border: '1px solid var(--border-color)',
+              }}
             >
+              <div className="px-4 py-2 border-b" style={{ borderColor: 'var(--border-color)' }}>
+                <p className="text-xs font-medium truncate" style={{ color: 'var(--text-primary)' }}>
+                  {profile?.name || user?.email || 'User'}
+                </p>
+                <p className="text-xs truncate" style={{ color: 'var(--text-tertiary)' }}>
+                  {user?.email || profile?.email || ''}
+                </p>
+              </div>
               <button
-                onClick={() => { navigate('/settings'); setShowMenu(false); }}
-                className="flex items-center gap-2 w-full px-4 py-2 text-sm transition-colors hover:opacity-80"
-                style={{ color: 'var(--text-secondary)' }}
+                onClick={() => {
+                  setShowDropdown(false);
+                  navigate('/settings');
+                }}
+                className="w-full flex items-center gap-2 px-4 py-2.5 text-sm transition-colors hover:bg-[var(--bg-tertiary)]"
+                style={{ color: 'var(--text-primary)' }}
               >
-                <User className="w-4 h-4" /> Profile Settings
+                <Settings className="w-4 h-4" />
+                Profile & Settings
               </button>
-              <hr style={{ borderColor: 'var(--border-color)' }} />
               <button
                 onClick={handleSignOut}
-                className="flex items-center gap-2 w-full px-4 py-2 text-sm text-danger-500 transition-colors hover:opacity-80"
+                className="w-full flex items-center gap-2 px-4 py-2.5 text-sm transition-colors hover:bg-[var(--bg-tertiary)]"
+                style={{ color: 'var(--text-secondary)' }}
               >
-                <LogOut className="w-4 h-4" /> Sign Out
+                <LogOut className="w-4 h-4" />
+                Sign Out
               </button>
             </div>
           )}
+        </div>
+
+        {/* Avatar */}
+        <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0"
+          style={{
+            background: 'linear-gradient(135deg, #d4a019, #b8860b)',
+            border: '2px solid rgba(212, 160, 25, 0.3)',
+          }}
+        >
+          <div className="w-full h-full flex items-center justify-center">
+            <span className="text-black font-bold text-sm">{userInitial.toUpperCase()}</span>
+          </div>
         </div>
       </div>
     </header>

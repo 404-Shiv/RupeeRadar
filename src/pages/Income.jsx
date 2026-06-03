@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Plus, TrendingUp, Trash2 } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 import { Card, CardHeader, CardTitle } from '../components/shared/Card';
@@ -37,15 +37,24 @@ const DEMO_TREND = [
 
 export default function Income() {
   const [showForm, setShowForm] = useState(false);
+  const [incomes, setIncomes] = useState(() => {
+    const saved = localStorage.getItem('rupeeradar_incomes');
+    return saved ? JSON.parse(saved) : DEMO_INCOME;
+  });
+
+  useEffect(() => {
+    localStorage.setItem('rupeeradar_incomes', JSON.stringify(incomes));
+  }, [incomes]);
+
   const { userType } = useAuthStore();
   const { register, handleSubmit, reset } = useForm();
   const categories = INCOME_CATEGORIES[userType] || INCOME_CATEGORIES.professional;
 
-  const totalIncome = DEMO_INCOME.reduce((s, i) => s + i.amount, 0);
+  const totalIncome = incomes.reduce((s, i) => s + Number(i.amount), 0);
 
   const categoryData = categories.map((cat) => ({
     name: cat,
-    value: DEMO_INCOME.filter((i) => i.category === cat).reduce((s, i) => s + i.amount, 0),
+    value: incomes.filter((i) => i.category === cat).reduce((s, i) => s + Number(i.amount), 0),
   })).filter((c) => c.value > 0);
 
   return (
@@ -113,7 +122,7 @@ export default function Income() {
       <Card hover={false}>
         <CardHeader><CardTitle>Recent Entries</CardTitle></CardHeader>
         <div className="space-y-3">
-          {DEMO_INCOME.map((income) => (
+          {incomes.map((income) => (
             <div key={income.id} className="flex items-center justify-between p-3 rounded-xl hover:opacity-90 transition"
               style={{ background: 'var(--bg-tertiary)' }}>
               <div className="flex items-center gap-3">
@@ -127,7 +136,7 @@ export default function Income() {
               </div>
               <div className="flex items-center gap-3">
                 <span className="font-bold text-emerald-500">{formatINRFull(income.amount)}</span>
-                <button className="p-1 rounded hover:bg-red-100 dark:hover:bg-red-900/30">
+                <button onClick={() => setIncomes(incomes.filter(i => i.id !== income.id))} className="p-1 rounded hover:bg-red-100 dark:hover:bg-red-900/30">
                   <Trash2 className="w-4 h-4 text-red-400" />
                 </button>
               </div>
@@ -137,7 +146,11 @@ export default function Income() {
       </Card>
 
       <Modal isOpen={showForm} onClose={() => setShowForm(false)} title="Add Income">
-        <form onSubmit={handleSubmit(() => { setShowForm(false); reset(); })} className="space-y-4">
+        <form onSubmit={handleSubmit((data) => {
+          setIncomes([{ id: crypto.randomUUID(), ...data, amount: Number(data.amount) }, ...incomes]);
+          setShowForm(false);
+          reset();
+        })} className="space-y-4">
           <Select label="Category" {...register('category')}
             options={categories.map((c) => ({ value: c, label: c }))} placeholder="Select category" />
           <Input label="Amount (₹)" type="number" {...register('amount')} placeholder="125000" required />

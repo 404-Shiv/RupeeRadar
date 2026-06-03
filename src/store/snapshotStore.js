@@ -1,12 +1,22 @@
 import { create } from 'zustand';
 import { supabase } from '../lib/supabase';
 
+const isDemo = !import.meta.env.VITE_SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL === 'your-supabase-url-here';
+const STORAGE_KEY = 'rupeeradar_snapshots';
+
 const useSnapshotStore = create((set, get) => ({
   snapshots: [],
   loading: false,
 
   fetchSnapshots: async (profileId) => {
     set({ loading: true });
+    if (isDemo) {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      let data = saved ? JSON.parse(saved) : [];
+      data = data.filter(s => s.profile_id === profileId);
+      set({ snapshots: data, loading: false });
+      return;
+    }
     try {
       const { data, error } = await supabase
         .from('snapshots')
@@ -28,6 +38,16 @@ const useSnapshotStore = create((set, get) => ({
       assets_json: JSON.stringify(assets),
       liabilities_json: JSON.stringify(liabilities),
     };
+    
+    if (isDemo) {
+      const newItem = { ...snapshot, id: crypto.randomUUID(), created_at: new Date().toISOString() };
+      const allSaved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      const updatedAll = [newItem, ...allSaved];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedAll));
+      set((state) => ({ snapshots: [newItem, ...state.snapshots] }));
+      return newItem;
+    }
+
     const { data, error } = await supabase.from('snapshots').insert(snapshot).select().single();
     if (error) throw error;
     set((state) => ({ snapshots: [data, ...state.snapshots] }));
@@ -35,6 +55,13 @@ const useSnapshotStore = create((set, get) => ({
   },
 
   deleteSnapshot: async (id) => {
+    if (isDemo) {
+      const allSaved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      const updatedAll = allSaved.filter(s => s.id !== id);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedAll));
+      set((state) => ({ snapshots: state.snapshots.filter((s) => s.id !== id) }));
+      return;
+    }
     const { error } = await supabase.from('snapshots').delete().eq('id', id);
     if (error) throw error;
     set((state) => ({ snapshots: state.snapshots.filter((s) => s.id !== id) }));
