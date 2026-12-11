@@ -128,7 +128,7 @@ Show status as: Good /  Review Needed /  Missing
 - Create profiles: Self, Spouse, Parent, Child, Business
 - Consolidated net worth view across all profiles
 - Invite CA or family member with view/edit permissions
-- Role-based access: Viewer / Editor
+- Role-based access: Viewer / Editor.
 
 ---
 
